@@ -1,0 +1,555 @@
+{
+ "meta": {
+  "title": "SkyMap: What Maps Don't Show About Neighborhood Investment",
+  "city": "Hermosillo, Sonora",
+  "n_colonias_city": 651,
+  "model": "U-Net + ResNet-34 (ImageNet), class-weighted loss, trained on OpenEarthMap",
+  "test_miou": 0.557,
+  "baseline_test_miou": 0.562,
+  "dates": {
+   "2019": "Esri Wayback release 6036 (2019-01-09)",
+   "2025": "Esri World Imagery (current)"
+  },
+  "typical_built_shift_2019_2025": -4.9,
+  "spearman_vs_imn": {
+   "built_2025": [
+    0.318,
+    0.248
+   ],
+   "tree_2025": [
+    -0.382,
+    0.16
+   ],
+   "delta_built_rel": [
+    0.054,
+    0.85
+   ],
+   "delta_tree": [
+    -0.579,
+    0.024
+   ]
+  },
+  "legend": [
+   {
+    "id": 1,
+    "class": "bareland",
+    "color": "#800000"
+   },
+   {
+    "id": 2,
+    "class": "rangeland",
+    "color": "#00FF24"
+   },
+   {
+    "id": 3,
+    "class": "developed",
+    "color": "#949494"
+   },
+   {
+    "id": 4,
+    "class": "road",
+    "color": "#FFFFFF"
+   },
+   {
+    "id": 5,
+    "class": "tree",
+    "color": "#226126"
+   },
+   {
+    "id": 6,
+    "class": "water",
+    "color": "#0045FF"
+   },
+   {
+    "id": 7,
+    "class": "agriculture",
+    "color": "#4BB549"
+   },
+   {
+    "id": 8,
+    "class": "building",
+    "color": "#DE1F07"
+   }
+  ],
+  "imagery_credit": "Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+  "marginalization_source": "CONAPO, Índice de marginación por colonia 2020"
+ },
+ "colonias": [
+  {
+   "slug": "cerro",
+   "name": "Cerro",
+   "group": "sample",
+   "grade": "Muy bajo",
+   "imn": 0.977,
+   "pop": 1296,
+   "area_km2": 0.539,
+   "less_marginalized_than_pct": 43,
+   "years": {
+    "2019": {
+     "built": 5.1,
+     "tree": 12.2,
+     "rangeland": 22.8,
+     "bare": 1.1,
+     "other": 58.9
+    },
+    "2025": {
+     "built": 6.4,
+     "tree": 9.2,
+     "rangeland": 45.9,
+     "bare": 0.5,
+     "other": 38.0
+    }
+   },
+   "delta_built_rel": 6.2,
+   "delta_tree": -3.0
+  },
+  {
+   "slug": "pueblo-del-oro",
+   "name": "Pueblo del Oro",
+   "group": "sample",
+   "grade": "Muy bajo",
+   "imn": 0.984,
+   "pop": 512,
+   "area_km2": 0.047,
+   "less_marginalized_than_pct": 71,
+   "years": {
+    "2019": {
+     "built": 86.3,
+     "tree": 10.8,
+     "rangeland": 1.6,
+     "bare": 1.3,
+     "other": 0.1
+    },
+    "2025": {
+     "built": 77.5,
+     "tree": 15.1,
+     "rangeland": 7.0,
+     "bare": 0.0,
+     "other": 0.3
+    }
+   },
+   "delta_built_rel": -3.9,
+   "delta_tree": 4.3
+  },
+  {
+   "slug": "la-paloma",
+   "name": "La Paloma",
+   "group": "sample",
+   "grade": "Muy bajo",
+   "imn": 0.994,
+   "pop": 275,
+   "area_km2": 0.117,
+   "less_marginalized_than_pct": 99,
+   "years": {
+    "2019": {
+     "built": 74.8,
+     "tree": 13.3,
+     "rangeland": 10.0,
+     "bare": 0.0,
+     "other": 1.9
+    },
+    "2025": {
+     "built": 66.0,
+     "tree": 16.0,
+     "rangeland": 15.7,
+     "bare": 0.0,
+     "other": 2.3
+    }
+   },
+   "delta_built_rel": -3.9,
+   "delta_tree": 2.7
+  },
+  {
+   "slug": "paseo-casa-blanca",
+   "name": "Paseo Casa Blanca",
+   "group": "sample",
+   "grade": "Bajo",
+   "imn": 0.964,
+   "pop": 474,
+   "area_km2": 0.119,
+   "less_marginalized_than_pct": 16,
+   "years": {
+    "2019": {
+     "built": 68.9,
+     "tree": 19.8,
+     "rangeland": 10.8,
+     "bare": 0.0,
+     "other": 0.4
+    },
+    "2025": {
+     "built": 65.8,
+     "tree": 23.6,
+     "rangeland": 10.3,
+     "bare": 0.0,
+     "other": 0.4
+    }
+   },
+   "delta_built_rel": 1.8,
+   "delta_tree": 3.8
+  },
+  {
+   "slug": "floresta-seccion-villa-almendras",
+   "name": "Floresta Seccion Villa Almendras",
+   "group": "sample",
+   "grade": "Bajo",
+   "imn": 0.969,
+   "pop": 391,
+   "area_km2": 0.038,
+   "less_marginalized_than_pct": 24,
+   "years": {
+    "2019": {
+     "built": 88.5,
+     "tree": 5.8,
+     "rangeland": 0.4,
+     "bare": 5.2,
+     "other": 0.0
+    },
+    "2025": {
+     "built": 82.9,
+     "tree": 8.5,
+     "rangeland": 5.7,
+     "bare": 2.9,
+     "other": 0.0
+    }
+   },
+   "delta_built_rel": -0.7,
+   "delta_tree": 2.7
+  },
+  {
+   "slug": "sin-nombre",
+   "name": "Sin Nombre",
+   "group": "sample",
+   "grade": "Bajo",
+   "imn": 0.97,
+   "pop": 82,
+   "area_km2": 0.051,
+   "less_marginalized_than_pct": 26,
+   "years": {
+    "2019": {
+     "built": 20.6,
+     "tree": 6.9,
+     "rangeland": 24.4,
+     "bare": 0.4,
+     "other": 47.7
+    },
+    "2025": {
+     "built": 31.5,
+     "tree": 5.9,
+     "rangeland": 45.6,
+     "bare": 1.0,
+     "other": 16.0
+    }
+   },
+   "delta_built_rel": 15.8,
+   "delta_tree": -1.0
+  },
+  {
+   "slug": "ferrocarrilera",
+   "name": "Ferrocarrilera",
+   "group": "sample",
+   "grade": "Medio",
+   "imn": 0.948,
+   "pop": 1509,
+   "area_km2": 0.547,
+   "less_marginalized_than_pct": 3,
+   "years": {
+    "2019": {
+     "built": 72.7,
+     "tree": 6.0,
+     "rangeland": 13.7,
+     "bare": 3.9,
+     "other": 3.7
+    },
+    "2025": {
+     "built": 67.8,
+     "tree": 6.6,
+     "rangeland": 20.5,
+     "bare": 0.4,
+     "other": 4.7
+    }
+   },
+   "delta_built_rel": 0.0,
+   "delta_tree": 0.6
+  },
+  {
+   "slug": "tierra-nueva",
+   "name": "Tierra Nueva",
+   "group": "sample",
+   "grade": "Medio",
+   "imn": 0.952,
+   "pop": 5834,
+   "area_km2": 0.339,
+   "less_marginalized_than_pct": 5,
+   "years": {
+    "2019": {
+     "built": 85.4,
+     "tree": 9.3,
+     "rangeland": 2.4,
+     "bare": 0.8,
+     "other": 2.1
+    },
+    "2025": {
+     "built": 77.3,
+     "tree": 14.0,
+     "rangeland": 7.4,
+     "bare": 0.4,
+     "other": 0.9
+    }
+   },
+   "delta_built_rel": -3.2,
+   "delta_tree": 4.7
+  },
+  {
+   "slug": "la-cholla",
+   "name": "La Cholla",
+   "group": "sample",
+   "grade": "Medio",
+   "imn": 0.954,
+   "pop": 6333,
+   "area_km2": 0.497,
+   "less_marginalized_than_pct": 7,
+   "years": {
+    "2019": {
+     "built": 73.0,
+     "tree": 11.1,
+     "rangeland": 4.1,
+     "bare": 3.2,
+     "other": 8.7
+    },
+    "2025": {
+     "built": 69.9,
+     "tree": 16.0,
+     "rangeland": 12.2,
+     "bare": 0.1,
+     "other": 1.9
+    }
+   },
+   "delta_built_rel": 1.8,
+   "delta_tree": 4.9
+  },
+  {
+   "slug": "proyecto-villas-del-colorado",
+   "name": "Proyecto Villas del Colorado",
+   "group": "sample",
+   "grade": "Alto",
+   "imn": 0.925,
+   "pop": 472,
+   "area_km2": 0.307,
+   "less_marginalized_than_pct": 1,
+   "years": {
+    "2019": {
+     "built": 20.2,
+     "tree": 9.7,
+     "rangeland": 15.7,
+     "bare": 15.2,
+     "other": 39.1
+    },
+    "2025": {
+     "built": 29.0,
+     "tree": 17.6,
+     "rangeland": 45.5,
+     "bare": 0.1,
+     "other": 7.8
+    }
+   },
+   "delta_built_rel": 13.7,
+   "delta_tree": 7.9
+  },
+  {
+   "slug": "laura-alicia-frias-de-lopez-nogales",
+   "name": "Laura Alicia Frias de Lopez Nogales",
+   "group": "sample",
+   "grade": "Alto",
+   "imn": 0.929,
+   "pop": 2520,
+   "area_km2": 0.437,
+   "less_marginalized_than_pct": 2,
+   "years": {
+    "2019": {
+     "built": 55.9,
+     "tree": 19.0,
+     "rangeland": 8.4,
+     "bare": 2.2,
+     "other": 14.5
+    },
+    "2025": {
+     "built": 53.3,
+     "tree": 24.3,
+     "rangeland": 18.9,
+     "bare": 0.3,
+     "other": 3.2
+    }
+   },
+   "delta_built_rel": 2.3,
+   "delta_tree": 5.3
+  },
+  {
+   "slug": "pilares-portal",
+   "name": "Pilares Portal",
+   "group": "sample",
+   "grade": "Alto",
+   "imn": 0.929,
+   "pop": 51,
+   "area_km2": 0.065,
+   "less_marginalized_than_pct": 2,
+   "years": {
+    "2019": {
+     "built": 46.4,
+     "tree": 3.0,
+     "rangeland": 20.5,
+     "bare": 11.2,
+     "other": 19.0
+    },
+    "2025": {
+     "built": 35.7,
+     "tree": 3.4,
+     "rangeland": 45.0,
+     "bare": 1.3,
+     "other": 14.6
+    }
+   },
+   "delta_built_rel": -5.8,
+   "delta_tree": 0.4
+  },
+  {
+   "slug": "altares-cuarta-etapa",
+   "name": "Altares Cuarta Etapa",
+   "group": "sample",
+   "grade": "Muy alto",
+   "imn": 0.876,
+   "pop": 260,
+   "area_km2": 0.043,
+   "less_marginalized_than_pct": 0,
+   "years": {
+    "2019": {
+     "built": 52.5,
+     "tree": 15.7,
+     "rangeland": 22.7,
+     "bare": 1.6,
+     "other": 7.4
+    },
+    "2025": {
+     "built": 38.6,
+     "tree": 30.4,
+     "rangeland": 30.4,
+     "bare": 0.3,
+     "other": 0.3
+    }
+   },
+   "delta_built_rel": -9.0,
+   "delta_tree": 14.7
+  },
+  {
+   "slug": "proyecto-colonia-altares",
+   "name": "Proyecto Colonia Altares",
+   "group": "sample",
+   "grade": "Muy alto",
+   "imn": 0.884,
+   "pop": 77,
+   "area_km2": 0.098,
+   "less_marginalized_than_pct": 0,
+   "years": {
+    "2019": {
+     "built": 36.6,
+     "tree": 11.9,
+     "rangeland": 45.0,
+     "bare": 0.6,
+     "other": 5.9
+    },
+    "2025": {
+     "built": 50.8,
+     "tree": 14.9,
+     "rangeland": 33.4,
+     "bare": 0.0,
+     "other": 0.8
+    }
+   },
+   "delta_built_rel": 19.1,
+   "delta_tree": 3.0
+  },
+  {
+   "slug": "ampliacion-alcatraces",
+   "name": "Ampliacion Alcatraces",
+   "group": "sample",
+   "grade": "Muy alto",
+   "imn": 0.912,
+   "pop": 344,
+   "area_km2": 0.03,
+   "less_marginalized_than_pct": 1,
+   "years": {
+    "2019": {
+     "built": 65.3,
+     "tree": 16.9,
+     "rangeland": 15.8,
+     "bare": 0.5,
+     "other": 1.5
+    },
+    "2025": {
+     "built": 50.9,
+     "tree": 33.0,
+     "rangeland": 15.7,
+     "bare": 0.0,
+     "other": 0.3
+    }
+   },
+   "delta_built_rel": -9.5,
+   "delta_tree": 16.1
+  },
+  {
+   "slug": "pitic",
+   "name": "Pitic",
+   "group": "personal",
+   "grade": "Muy bajo",
+   "imn": 0.984,
+   "pop": 2735,
+   "area_km2": 1.474,
+   "less_marginalized_than_pct": 70,
+   "years": {
+    "2019": {
+     "built": 67.3,
+     "tree": 17.4,
+     "rangeland": 9.8,
+     "bare": 0.2,
+     "other": 5.3
+    },
+    "2025": {
+     "built": 62.7,
+     "tree": 20.6,
+     "rangeland": 14.3,
+     "bare": 0.0,
+     "other": 2.4
+    }
+   },
+   "delta_built_rel": 0.3,
+   "delta_tree": 3.2
+  },
+  {
+   "slug": "prados-del-sol",
+   "name": "Prados del Sol",
+   "group": "personal",
+   "grade": "Muy bajo",
+   "imn": 0.978,
+   "pop": 964,
+   "area_km2": 0.118,
+   "less_marginalized_than_pct": 47,
+   "years": {
+    "2019": {
+     "built": 91.1,
+     "tree": 8.1,
+     "rangeland": 0.7,
+     "bare": 0.0,
+     "other": 0.0
+    },
+    "2025": {
+     "built": 86.3,
+     "tree": 9.2,
+     "rangeland": 4.4,
+     "bare": 0.0,
+     "other": 0.0
+    }
+   },
+   "delta_built_rel": 0.1,
+   "delta_tree": 1.1
+  }
+ ]
+}

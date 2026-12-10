@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkyMap: Hermosillo from above</title>
+<meta name="claude:search" content="Interactive demo of a deep learning land-cover model applied to aerial imagery of neighborhoods in Hermosillo, Mexico. Pick a neighborhood, drag a before/after slider between 2019 and 2025 photos, overlay the model's land-cover mask and compare built and tree cover against an official marginalization index. Looks like a field survey atlas with a scatter chart and neighborhood cards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: calm field-survey report; plain, exact, honest about limits.
+   IDEA: an aerial survey atlas sheet: plate on the left, survey card on the right.
+   PICTURE: the before/after photo slider with the model's mask laid over it.
+   COLOUR and TYPE: Sonoran sun ochre band, white sheet, ink black; mask colours as data. Archivo + Inter.
+   LAYOUT: ochre title band with key figures, explorer (list | plate | card), chart band, notes band. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#16181a,#eceae6);--mute:light-dark(#5d6166,#a3a7ab);--line:light-dark(#e3e1dc,#2c3034);--sun:light-dark(#f2b33d,#d99a24);--sunink:#16181a;--panel:light-dark(#f6f4ef,#1b1e21);--acc:light-dark(#b8341b,#f0775a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+a{color:var(--acc)}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--sun);color:var(--sunink)}
+.top .kick{font-weight:600;margin:0 0 10px}
+.top h1{font-size:clamp(32px,5vw,52px);font-weight:800;max-width:22ch}
+.top p.lede{max-width:62ch;margin:14px 0 0;font-size:17px}
+.figs{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:26px}
+.figs div{display:flex;flex-direction:column}.figs b{font:800 clamp(26px,3vw,34px)/1 Archivo,sans-serif}.figs span{font-size:14px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.links a{color:var(--sunink);background:#fff8;border:1.5px solid var(--sunink);border-radius:999px;padding:8px 16px;text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.links a:hover{background:#fff}
+</style>
+<header class="band top"><div class="wrap">
+  <p class="kick">SkyMap · MGSC 673 deep learning project · Hermosillo, Sonora</p>
+  <h1>Reading neighborhood investment from aerial photos</h1>
+  <p class="lede">A U-Net trained on OpenEarthMap labels every pixel of aerial imagery as buildings, roads, trees, rangeland or bare ground. Here it is applied to 17 colonias of Hermosillo, a city it never saw in training, in 2019 and 2025, next to CONAPO's 2020 marginalization index.</p>
+  <div class="figs">
+    <div><b id="f-miou">0.557</b><span>test mIoU on 10 unseen cities</span></div>
+    <div><b>17</b><span>colonias, of <span id="f-ncity">651</span> in the city</span></div>
+    <div><b id="f-rho">ρ = −0.58</b><span>tree change vs. index (p = <span id="f-p">0.02</span>)</span></div>
+  </div>
+  <div class="links">
+    <a href="https://github.com/dianaolig8/skymap">Code on GitHub</a>
+    <a href="https://www.kaggle.com/code/dianaolivn/skymap">Notebook on Kaggle</a>
+  </div>
+</div></header>
+
+<style>
+.ex{display:grid;grid-template-columns:230px minmax(0,1fr) 320px;gap:28px;align-items:start}
+.list h2,.card h2{font-size:20px}
+.grp{margin:14px 0 4px;font-size:13px;color:var(--mute);font-weight:600}
+.list ul{list-style:none;margin:0;padding:0}
+.list button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:7px 8px;min-height:40px;cursor:pointer;font-size:15px}
+.list button:hover{background:var(--panel)}.list button[aria-current=true]{background:var(--ink);color:var(--bg)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;border:1px solid #0003}
+.plate{display:flex;flex-direction:column;align-items:center;gap:12px}
+.view{position:relative;width:100%;overflow:hidden;border-radius:6px;background:var(--panel);touch-action:pan-y;box-shadow:0 1px 0 var(--line)}
+.layer,.layer img{position:absolute;inset:0;width:100%;height:100%}
+.layer img{object-fit:fill;user-select:none;-webkit-user-drag:none}
+.layer .mask{image-rendering:pixelated;transition:opacity .2s}
+.l19{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+.handle{position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px #0006;pointer-events:none}
+.handle::after{content:"";position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0007}
+.tag{position:absolute;top:10px;padding:3px 10px;border-radius:999px;background:#000b;color:#fff;font:600 13px Inter,sans-serif;pointer-events:none}
+.t19{left:10px}.t25{right:10px}
+.view input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font-size:14px;width:100%}
+.ctl label{display:flex;gap:10px;align-items:center}
+.ctl input[type=range]{width:150px;accent-color:var(--acc);height:28px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid #0003}
+.credit{font-size:13px;color:var(--mute);margin:0;width:100%}
+.card{background:var(--panel);border-radius:10px;padding:20px}
+.card .grade{display:inline-flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin:8px 0 2px}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 16px;font-size:14px}
+.card dt{color:var(--mute)}.card dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bars{display:grid;gap:10px;margin:0 0 16px}
+.bar .lab{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.bar .lab span{font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.trk{height:7px;border-radius:4px;background:var(--line);margin-top:4px;overflow:hidden}
+.trk div{height:100%;border-radius:4px}
+.read{border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+.read p{margin:0 0 8px}
+@media(max-width:1060px){.ex{grid-template-columns:minmax(0,1fr) 300px}.list{grid-column:1/-1}.list ul{display:flex;flex-wrap:wrap;gap:4px}.list li{flex:none}.list button{width:auto}.grp{width:100%}}
+#pick{display:none;width:100%;font-size:16px;min-height:44px;margin-top:10px;padding:0 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--bg)}
+@media(max-width:720px){.ex{grid-template-columns:minmax(0,1fr)}.list{order:-1}#list{display:none}#pick{display:block}}
+</style>
+<main class="band"><div class="wrap ex">
+  <nav class="list" aria-label="Colonias"><h2>Pick a colonia</h2><select id="pick" aria-label="Colonia"></select><div id="list"></div></nav>
+  <section class="plate" aria-label="Aerial photo comparison">
+    <div class="view" id="view">
+      <div class="layer l25"><img id="p25" alt=""><img id="m25" class="mask" alt=""></div>
+      <div class="layer l19"><img id="p19" alt=""><img id="m19" class="mask" alt=""></div>
+      <div class="handle"></div><span class="tag t19">2019</span><span class="tag t25">2025</span>
+      <input type="range" id="split" min="0" max="100" value="50" aria-label="Drag to compare 2019 (left) and 2025 (right)">
+    </div>
+    <div class="ctl">
+      <label>Model's land cover <input type="range" id="op" min="0" max="100" value="55" aria-label="Land-cover overlay opacity"></label>
+      <span style="color:var(--mute)">Drag the photo to compare years.</span>
+    </div>
+    <div class="legend" id="legend"></div>
+    <p class="credit" id="credit"></p>
+  </section>
+  <aside class="card" id="card" aria-live="polite"></aside>
+</div></main>
+
+<style>
+.chart{background:var(--panel)}
+.chart .grid2{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+.chart h2{font-size:clamp(24px,3vw,32px);max-width:28ch}
+.chart p{max-width:62ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.tabs button{border:1.5px solid var(--ink);background:none;border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#sc{min-height:380px}
+#sc circle{cursor:pointer}
+.stat{font-size:15px;margin:6px 0 0}
+.loc h3{font-size:16px;margin-bottom:8px}.loc .fig{min-height:300px}
+.loc path{cursor:pointer}
+@media(max-width:860px){.chart .grid2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band chart"><div class="wrap grid2">
+  <div>
+    <h2>Built cover follows the index loosely; tree change follows it more</h2>
+    <p>Each dot is one of the 15 sampled colonias (3 per marginalization grade, chosen at random). Further right means less marginalized. Hollow dots are the two colonias I know first-hand, shown for reference and not in the statistics. With 15 colonias, these results are exploratory.</p>
+    <div class="tabs" id="tabs"></div>
+    <div class="fig" id="sc"><svg role="img" aria-label="Scatter chart of colonias"></svg></div>
+    <p class="stat" id="stat"></p>
+  </div>
+  <div class="loc"><h3>Where they are</h3><div class="fig" id="loc"><svg role="img" aria-label="Outline map of the colonias"></svg></div>
+    <p class="credit">Colonia outlines only, north up. Click one to open it.</p></div>
+</div></section>
+
+<style>
+.notes .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.notes h2{font-size:clamp(24px,3vw,32px);margin-bottom:20px}
+.notes h3{font-size:17px;margin-bottom:6px}.notes p{margin:0;font-size:15px}
+footer{padding:20px max(5vw,16px);font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
+@media(max-width:860px){.notes .cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band notes"><div class="wrap">
+  <h2>How to read it, and what it can't tell you</h2>
+  <div class="cols">
+    <div><h3>The model</h3><p>U-Net with an ImageNet-pretrained ResNet-34 encoder, trained on 1,959 OpenEarthMap images with a class-weighted loss. It reaches 0.557 mIoU on 10 held-out cities; buildings (0.72) and roads (0.55) are its strongest classes.</p></div>
+    <div><h3>Known limits</h3><p>Hermosillo's desert ground is mostly read as rangeland, so bare land is not interpreted. Trees are largely native mesquite and scrub, not parks. The 2019 and 2025 images differ in season and sharpness, so built change is shown relative to the typical colonia (median shift −4.9 points).</p></div>
+    <div><h3>Next step</h3><p>Compare visible change with reported public investment by colonia (paving, parks, FAIS projects) to ask whether what was reported shows up from above. That needs paved vs. unpaved roads and parks vs. natural vegetation as classes.</p></div>
+  </div>
+</div></section>
+<footer><div class="wrap" id="foot"></div></footer>
+
+<script id="data" type="application/json">{"meta":{"title":"SkyMap: What Maps Don't Show About Neighborhood Investment","city":"Hermosillo, Sonora","n_colonias_city":651,"model":"U-Net + ResNet-34 (ImageNet), class-weighted loss, trained on OpenEarthMap","test_miou":0.557,"baseline_test_miou":0.562,"dates":{"2019":"Esri Wayback release 6036 (2019-01-09)","2025":"Esri World Imagery (current)"},"typical_built_shift_2019_2025":-4.9,"spearman_vs_imn":{"built_2025":[0.318,0.248],"tree_2025":[-0.382,0.16],"delta_built_rel":[0.054,0.85],"delta_tree":[-0.579,0.024]},"legend":[{"id":1,"class":"bareland","color":"#800000"},{"id":2,"class":"rangeland","color":"#00FF24"},{"id":3,"class":"developed","color":"#949494"},{"id":4,"class":"road","color":"#FFFFFF"},{"id":5,"class":"tree","color":"#226126"},{"id":6,"class":"water","color":"#0045FF"},{"id":7,"class":"agriculture","color":"#4BB549"},{"id":8,"class":"building","color":"#DE1F07"}],"imagery_credit":"Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community","marginalization_source":"CONAPO, Índice de marginación por colonia 2020"},"colonias":[{"slug":"cerro","name":"Cerro","group":"sample","grade":"Muy bajo","imn":0.977,"pop":1296,"area_km2":0.539,"less_marginalized_than_pct":43,"years":{"2019":{"built":5.1,"tree":12.2,"rangeland":22.8,"bare":1.1,"other":58.9},"2025":{"built":6.4,"tree":9.2,"rangeland":45.9,"bare":0.5,"other":38.0}},"delta_built_rel":6.2,"delta_tree":-3.0},{"slug":"pueblo-del-oro","name":"Pueblo del Oro","group":"sample","grade":"Muy bajo","imn":0.984,"pop":512,"area_km2":0.047,"less_marginalized_than_pct":71,"years":{"2019":{"built":86.3,"tree":10.8,"rangeland":1.6,"bare":1.3,"other":0.1},"2025":{"built":77.5,"tree":15.1,"rangeland":7.0,"bare":0.0,"other":0.3}},"delta_built_rel":-3.9,"delta_tree":4.3},{"slug":"la-paloma","name":"La Paloma","group":"sample","grade":"Muy bajo","imn":0.994,"pop":275,"area_km2":0.117,"less_marginalized_than_pct":99,"years":{"2019":{"built":74.8,"tree":13.3,"rangeland":10.0,"bare":0.0,"other":1.9},"2025":{"built":66.0,"tree":16.0,"rangeland":15.7,"bare":0.0,"other":2.3}},"delta_built_rel":-3.9,"delta_tree":2.7},{"slug":"paseo-casa-blanca","name":"Paseo Casa Blanca","group":"sample","grade":"Bajo","imn":0.964,"pop":474,"area_km2":0.119,"less_marginalized_than_pct":16,"years":{"2019":{"built":68.9,"tree":19.8,"rangeland":10.8,"bare":0.0,"other":0.4},"2025":{"built":65.8,"tree":23.6,"rangeland":10.3,"bare":0.0,"other":0.4}},"delta_built_rel":1.8,"delta_tree":3.8},{"slug":"floresta-seccion-villa-almendras","name":"Floresta Seccion Villa Almendras","group":"sample","grade":"Bajo","imn":0.969,"pop":391,"area_km2":0.038,"less_marginalized_than_pct":24,"years":{"2019":{"built":88.5,"tree":5.8,"rangeland":0.4,"bare":5.2,"other":0.0},"2025":{"built":82.9,"tree":8.5,"rangeland":5.7,"bare":2.9,"other":0.0}},"delta_built_rel":-0.7,"delta_tree":2.7},{"slug":"sin-nombre","name":"Sin Nombre","group":"sample","grade":"Bajo","imn":0.97,"pop":82,"area_km2":0.051,"less_marginalized_than_pct":26,"years":{"2019":{"built":20.6,"tree":6.9,"rangeland":24.4,"bare":0.4,"other":47.7},"2025":{"built":31.5,"tree":5.9,"rangeland":45.6,"bare":1.0,"other":16.0}},"delta_built_rel":15.8,"delta_tree":-1.0},{"slug":"ferrocarrilera","name":"Ferrocarrilera","group":"sample","grade":"Medio","imn":0.948,"pop":1509,"area_km2":0.547,"less_marginalized_than_pct":3,"years":{"2019":{"built":72.7,"tree":6.0,"rangeland":13.7,"bare":3.9,"other":3.7},"2025":{"built":67.8,"tree":6.6,"rangeland":20.5,"bare":0.4,"other":4.7}},"delta_built_rel":0.0,"delta_tree":0.6},{"slug":"tierra-nueva","name":"Tierra Nueva","group":"sample","grade":"Medio","imn":0.952,"pop":5834,"area_km2":0.339,"less_marginalized_than_pct":5,"years":{"2019":{"built":85.4,"tree":9.3,"rangeland":2.4,"bare":0.8,"other":2.1},"2025":{"built":77.3,"tree":14.0,"rangeland":7.4,"bare":0.4,"other":0.9}},"delta_built_rel":-3.2,"delta_tree":4.7},{"slug":"la-cholla","name":"La Cholla","group":"sample","grade":"Medio","imn":0.954,"pop":6333,"area_km2":0.497,"less_marginalized_than_pct":7,"years":{"2019":{"built":73.0,"tree":11.1,"rangeland":4.1,"bare":3.2,"other":8.7},"2025":{"built":69.9,"tree":16.0,"rangeland":12.2,"bare":0.1,"other":1.9}},"delta_built_rel":1.8,"delta_tree":4.9},{"slug":"proyecto-villas-del-colorado","name":"Proyecto Villas del Colorado","group":"sample","grade":"Alto","imn":0.925,"pop":472,"area_km2":0.307,"less_marginalized_than_pct":1,"years":{"2019":{"built":20.2,"tree":9.7,"rangeland":15.7,"bare":15.2,"other":39.1},"2025":{"built":29.0,"tree":17.6,"rangeland":45.5,"bare":0.1,"other":7.8}},"delta_built_rel":13.7,"delta_tree":7.9},{"slug":"laura-alicia-frias-de-lopez-nogales","name":"Laura Alicia Frias de Lopez Nogales","group":"sample","grade":"Alto","imn":0.929,"pop":2520,"area_km2":0.437,"less_marginalized_than_pct":2,"years":{"2019":{"built":55.9,"tree":19.0,"rangeland":8.4,"bare":2.2,"other":14.5},"2025":{"built":53.3,"tree":24.3,"rangeland":18.9,"bare":0.3,"other":3.2}},"delta_built_rel":2.3,"delta_tree":5.3},{"slug":"pilares-portal","name":"Pilares Portal","group":"sample","grade":"Alto","imn":0.929,"pop":51,"area_km2":0.065,"less_marginalized_than_pct":2,"years":{"2019":{"built":46.4,"tree":3.0,"rangeland":20.5,"bare":11.2,"other":19.0},"2025":{"built":35.7,"tree":3.4,"rangeland":45.0,"bare":1.3,"other":14.6}},"delta_built_rel":-5.8,"delta_tree":0.4},{"slug":"altares-cuarta-etapa","name":"Altares Cuarta Etapa","group":"sample","grade":"Muy alto","imn":0.876,"pop":260,"area_km2":0.043,"less_marginalized_than_pct":0,"years":{"2019":{"built":52.5,"tree":15.7,"rangeland":22.7,"bare":1.6,"other":7.4},"2025":{"built":38.6,"tree":30.4,"rangeland":30.4,"bare":0.3,"other":0.3}},"delta_built_rel":-9.0,"delta_tree":14.7},{"slug":"proyecto-colonia-altares","name":"Proyecto Colonia Altares","group":"sample","grade":"Muy alto","imn":0.884,"pop":77,"area_km2":0.098,"less_marginalized_than_pct":0,"years":{"2019":{"built":36.6,"tree":11.9,"rangeland":45.0,"bare":0.6,"other":5.9},"2025":{"built":50.8,"tree":14.9,"rangeland":33.4,"bare":0.0,"other":0.8}},"delta_built_rel":19.1,"delta_tree":3.0},{"slug":"ampliacion-alcatraces","name":"Ampliacion Alcatraces","group":"sample","grade":"Muy alto","imn":0.912,"pop":344,"area_km2":0.03,"less_marginalized_than_pct":1,"years":{"2019":{"built":65.3,"tree":16.9,"rangeland":15.8,"bare":0.5,"other":1.5},"2025":{"built":50.9,"tree":33.0,"rangeland":15.7,"bare":0.0,"other":0.3}},"delta_built_rel":-9.5,"delta_tree":16.1},{"slug":"pitic","name":"Pitic","group":"personal","grade":"Muy bajo","imn":0.984,"pop":2735,"area_km2":1.474,"less_marginalized_than_pct":70,"years":{"2019":{"built":67.3,"tree":17.4,"rangeland":9.8,"bare":0.2,"other":5.3},"2025":{"built":62.7,"tree":20.6,"rangeland":14.3,"bare":0.0,"other":2.4}},"delta_built_rel":0.3,"delta_tree":3.2},{"slug":"prados-del-sol","name":"Prados del Sol","group":"personal","grade":"Muy bajo","imn":0.978,"pop":964,"area_km2":0.118,"less_marginalized_than_pct":47,"years":{"2019":{"built":91.1,"tree":8.1,"rangeland":0.7,"bare":0.0,"other":0.0},"2025":{"built":86.3,"tree":9.2,"rangeland":4.4,"bare":0.0,"other":0.0}},"delta_built_rel":0.1,"delta_tree":1.1}]}</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const M = D.meta, C = D.colonias, by = Object.fromEntries(C.map(c => [c.slug, c]));
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const fmt = (v, d = 1) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const sgn = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(d);
+const GR = ['Muy bajo', 'Bajo', 'Medio', 'Alto', 'Muy alto'];
+const GEN = {'Muy bajo': 'Very low', 'Bajo': 'Low', 'Medio': 'Medium', 'Alto': 'High', 'Muy alto': 'Very high'};
+const GCOL = {'Muy bajo': '#f6dc8a', 'Bajo': '#eeb04a', 'Medio': '#de7b2e', 'Alto': '#bb3f1e', 'Muy alto': '#7c1b12'};
+const BARS = [['built', 'Built (buildings, roads, paved)', '#DE1F07'], ['tree', 'Tree', '#226126'],
+              ['rangeland', 'Rangeland (dry ground, scrub)', '#3bbf4f'], ['bare', 'Bare land', '#800000']];
+const sample = C.filter(c => c.group === 'sample');
+
+// header figures from data
+$('f-miou').textContent = M.test_miou.toFixed(3);
+$('f-ncity').textContent = M.n_colonias_city;
+$('f-rho').textContent = 'ρ = ' + fmt(M.spearman_vs_imn.delta_tree[0], 2);
+$('f-p').textContent = M.spearman_vs_imn.delta_tree[1].toFixed(2);
+$('credit').textContent = `${M.imagery_credit}. 2019: ${M.dates['2019']}; 2025: ${M.dates['2025']}. Used for non-commercial purposes.`;
+$('legend').innerHTML = M.legend.filter(l => l.class !== 'water' && l.class !== 'agriculture')
+  .map(l => `<span><i style="background:${esc(l.color)}"></i>${esc(l.class)}</span>`).join('');
+$('foot').innerHTML = `Marginalization: ${esc(M.marginalization_source)}. Training data: OpenEarthMap (Xia et al., WACV 2023). ${esc(M.imagery_credit)}. Non-commercial project, CC BY-NC-SA 4.0.`;
+
+// list
+const item = c => `<li><button data-s="${esc(c.slug)}"><span class="dot" style="background:${GCOL[c.grade]}"></span>${esc(c.name)}</button></li>`;
+$('list').innerHTML = GR.map(g => `<div class="grp">${GEN[g]} marginalization</div><ul>${sample.filter(c => c.grade === g).map(item).join('')}</ul>`).join('')
+  + `<div class="grp">Colonias I know first-hand</div><ul>${C.filter(c => c.group === 'personal').map(item).join('')}</ul>`;
+$('pick').innerHTML = GR.map(g => `<optgroup label="${GEN[g]} marginalization">${sample.filter(c => c.grade === g).map(c => `<option value="${esc(c.slug)}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('')
+  + `<optgroup label="Colonias I know first-hand">${C.filter(c => c.group === 'personal').map(c => `<option value="${esc(c.slug)}">${esc(c.name)}</option>`).join('')}</optgroup>`;
+$('pick').addEventListener('change', e => go(e.target.value));
+$('list').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.s); });
+
+// viewer
+const view = $('view'), split = $('split'), op = $('op');
+let ar = 1;
+const size = () => { const pw = view.parentElement.clientWidth, maxH = Math.max(320, innerHeight * 0.72);
+  view.style.width = Math.min(pw, maxH * ar) + 'px'; view.style.aspectRatio = ar; };
+const ro = new ResizeObserver(size); ro.observe(view.parentElement); addEventListener('resize', size);
+split.addEventListener('input', () => view.style.setProperty('--x', split.value + '%'));
+const setOp = () => { $('m19').style.opacity = $('m25').style.opacity = op.value / 100; };
+op.addEventListener('input', setOp); setOp();
+$('p25').addEventListener('load', e => { ar = e.target.naturalWidth / e.target.naturalHeight; size(); });
+
+function card(c) {
+  const y19 = c.years['2019'], y25 = c.years['2025'];
+  const bars = BARS.map(([k, lab, col]) => `<div class="bar"><div class="lab">${lab}<span>${y19 ? y19[k].toFixed(0) + '% → ' : ''}${y25[k].toFixed(0)}%</span></div>
+    ${y19 ? `<div class="trk"><div style="width:${y19[k]}%;background:${col};opacity:.45"></div></div>` : ''}
+    <div class="trk"><div style="width:${y25[k]}%;background:${col}"></div></div></div>`).join('');
+  const rank = sample.filter(s => s.years['2025'].built < y25.built).length;
+  let read = `<p><b>Built cover 2025:</b> ${y25.built.toFixed(0)}%, more than ${rank} of the 15 sampled colonias.</p>`;
+  if (c.delta_built_rel !== undefined) {
+    const d = c.delta_built_rel;
+    const note = d > 5 ? 'notable growth: likely new houses or streets' : d < -5 ? 'notable decline: check the photos, trees may now hide roofs' : 'similar to the typical colonia: little real change';
+    read += `<p><b>Built change 2019→2025:</b> ${sgn(d)} points vs. the typical colonia (${note}).</p>
+             <p><b>Tree change:</b> ${sgn(c.delta_tree)} points${c.delta_tree > 5 ? ' (canopy or scrub grew; check the photos)' : ''}.</p>`;
+  }
+  read += `<p style="color:var(--mute)">Thin bars: 2019. Thick bars: 2025. Bare land is shown but not interpreted.</p>`;
+  return `<h2>${esc(c.name)}</h2>
+    <div class="grade"><span class="dot" style="background:${GCOL[c.grade]}"></span>${GEN[c.grade]} marginalization (${esc(c.grade)})</div>
+    <dl><dt>CONAPO index (2020)</dt><dd>${c.imn.toFixed(3)}</dd>
+        ${c.less_marginalized_than_pct >= 50 ? `<dt>Less marginalized than</dt><dd>${c.less_marginalized_than_pct}% of colonias</dd>` : `<dt>More marginalized than</dt><dd>${100 - c.less_marginalized_than_pct}% of colonias</dd>`}
+        <dt>Population (2020)</dt><dd>${c.pop.toLocaleString('en')}</dd>
+        <dt>Area</dt><dd>${c.area_km2.toFixed(2)} km²</dd></dl>
+    <div class="bars">${bars}</div><div class="read">${read}</div>`;
+}
+
+let cur = null;
+function go(slug, push = true) {
+  const c = by[slug] || sample[0]; cur = c.slug;
+  const src = (y, t) => `img/${c.slug}_${y}_${t}.${t === 'photo' ? 'jpg' : 'png'}`;
+  const has19 = !!c.years['2019'];
+  $('p25').src = src('2025', 'photo'); $('m25').src = src('2025', 'mask');
+  $('p19').src = has19 ? src('2019', 'photo') : src('2025', 'photo'); $('m19').src = has19 ? src('2019', 'mask') : src('2025', 'mask');
+  $('p25').alt = `Aerial photo of ${c.name}, 2025`; $('p19').alt = `Aerial photo of ${c.name}, 2019`;
+  $('card').innerHTML = card(c);
+  $('pick').value = c.slug;
+  document.querySelectorAll('#list button').forEach(b => b.setAttribute('aria-current', b.dataset.s === c.slug));
+  if (push && location.hash.slice(1) !== c.slug) history.replaceState(null, '', '#' + c.slug);
+  drawSc(); drawLoc();
+}
+addEventListener('hashchange', () => go(location.hash.slice(1), false));
+
+// scatter
+const MET = [['built25', 'Built % 2025', c => c.years['2025'].built, 'built_2025'],
+             ['tree25', 'Tree % 2025', c => c.years['2025'].tree, 'tree_2025'],
+             ['dbuilt', 'Built change (relative)', c => c.delta_built_rel, 'delta_built_rel'],
+             ['dtree', 'Tree change', c => c.delta_tree, 'delta_tree']];
+let met = MET[3];
+$('tabs').innerHTML = MET.map(m => `<button data-m="${m[0]}" aria-pressed="${m === met}">${m[1]}</button>`).join('');
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  met = MET.find(m => m[0] === b.dataset.m);
+  document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawSc(); });
+const sc = $('sc').querySelector('svg');
+function drawSc() {
+  const W = sc.clientWidth, H = sc.clientHeight; if (!W) return;
+  const small = W < 520, pad = {l: small ? 36 : 52, r: 16, t: 14, b: 44};
+  const pts = C.filter(c => met[2](c) !== undefined);
+  const xs = pts.map(c => c.imn), ys = pts.map(met[2]);
+  const x0 = Math.min(...xs) - .006, x1 = Math.max(...xs) + .006;
+  let y0 = Math.min(0, ...ys), y1 = Math.max(...ys); const yp = (y1 - y0) * .08; y0 -= yp; y1 += yp;
+  const X = v => pad.l + (v - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = v => H - pad.b - (v - y0) / (y1 - y0) * (H - pad.t - pad.b);
+  const nice = (a, b, n) => { const s = Math.pow(10, Math.floor(Math.log10((b - a) / n))); const st = [1, 2, 5, 10].map(k => k * s).find(k => (b - a) / k <= n); const o = []; for (let v = Math.ceil(a / st) * st; v <= b; v += st) o.push(+v.toFixed(6)); return o; };
+  const ink = getComputedStyle(document.body).color;
+  let g = nice(y0, y1, small ? 4 : 6).map(v => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity="${v === 0 ? .5 : .12}"/><text x="${pad.l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${fmt(v, 0)}</text>`).join('');
+  g += nice(x0, x1, small ? 3 : 6).map(v => `<text x="${X(v)}" y="${H - pad.b + 18}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">${v.toFixed(2)}</text>`).join('');
+  g += `<text x="${W - pad.r}" y="${H - 6}" text-anchor="end" font-size="12" fill="currentColor" opacity=".8">CONAPO index → less marginalized</text>`;
+  const sel = pts.find(c => c.slug === cur);
+  g += pts.map(c => { const p = c.group === 'personal';
+    return `<circle data-s="${esc(c.slug)}" cx="${X(c.imn)}" cy="${Y(met[2](c))}" r="${c.slug === cur ? 9 : 7}" fill="${p ? 'none' : GCOL[c.grade]}" stroke="${p ? GCOL[c.grade] : '#0008'}" stroke-width="${p ? 2.5 : 1}"><title>${esc(c.name)}: ${fmt(met[2](c))}</title></circle>`; }).join('');
+  if (sel) { const sx = X(sel.imn), sy = Y(met[2](sel)), right = sx < W * .6;
+    g += `<circle cx="${sx}" cy="${sy}" r="14" fill="none" stroke="${ink}" stroke-width="2"/><text x="${sx + (right ? 18 : -18)}" y="${sy + 4}" text-anchor="${right ? 'start' : 'end'}" font-size="13" font-weight="600" fill="currentColor" paint-order="stroke" stroke="var(--panel)" stroke-width="4">${esc(sel.name)}</text>`; }
+  sc.innerHTML = g;
+  const [r, p] = M.spearman_vs_imn[met[3]];
+  $('stat').innerHTML = `${met[1]} vs. index, 15 sampled colonias: Spearman ρ = <b>${fmt(r, 2)}</b>, p = ${p.toFixed(2)}${p < .05 ? ' (significant at 5%, but one of several tests)' : ' (not significant)'}.${met[0] === 'dtree' ? ' Tree and scrub cover grew more in the more marginalized colonias, many of them at the desert edge.' : ''}`;
+}
+sc.addEventListener('click', e => { const s = e.target.closest('circle[data-s]'); if (s) go(s.dataset.s); });
+const roSc = new ResizeObserver(drawSc); roSc.observe(sc);
+
+// locator map from boundaries.geojson (fetched; page still works without it)
+const lsv = $('loc').querySelector('svg'); let geo = null;
+function drawLoc() {
+  const W = lsv.clientWidth, H = lsv.clientHeight; if (!geo || !W) return;
+  const rings = f => f.geometry.type === 'Polygon' ? f.geometry.coordinates : f.geometry.coordinates.flat();
+  const all = geo.features.flatMap(f => rings(f).flat()), k = Math.cos(29.08 * Math.PI / 180);
+  const lx = all.map(p => p[0] * k), ly = all.map(p => p[1]);
+  const [a, b, c, d] = [Math.min(...lx), Math.max(...lx), Math.min(...ly), Math.max(...ly)];
+  const s = Math.min((W - 24) / (b - a), (H - 24) / (d - c)), ox = (W - (b - a) * s) / 2, oy = (H - (d - c) * s) / 2;
+  const P = p => `${(ox + (p[0] * k - a) * s).toFixed(1)},${(oy + (d - p[1]) * s).toFixed(1)}`;
+  lsv.innerHTML = `<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="currentColor" opacity=".15"/>` + geo.features.map(f => {
+    const cc = by[f.properties.slug]; if (!cc) return '';
+    const dd = rings(f).map(r => 'M' + r.map(P).join('L') + 'Z').join('');
+    const on = cc.slug === cur;
+    const pts2 = rings(f)[0], cx = pts2.reduce((t, q) => t + q[0], 0) / pts2.length, cy = pts2.reduce((t, q) => t + q[1], 0) / pts2.length, [qx, qy] = P([cx, cy]).split(',');
+    return `<circle data-s="${esc(cc.slug)}" cx="${qx}" cy="${qy}" r="${on ? 9 : 6}" fill="${GCOL[cc.grade]}" stroke="${on ? 'currentColor' : '#0008'}" stroke-width="${on ? 3 : 1}" style="cursor:pointer"><title>${esc(cc.name)}</title></circle><path data-s="${esc(cc.slug)}" d="${dd}" fill="${GCOL[cc.grade]}" stroke="${on ? 'currentColor' : '#0006'}" stroke-width="${on ? 3 : .8}" vector-effect="non-scaling-stroke"><title>${esc(cc.name)}</title></path>`;
+  }).join('');
+}
+lsv.addEventListener('click', e => { const s = e.target.closest('[data-s]'); if (s) go(s.dataset.s); });
+const roLoc = new ResizeObserver(drawLoc); roLoc.observe(lsv);
+fetch('data/boundaries.geojson').then(r => r.json()).then(j => { geo = j; drawLoc(); }).catch(() => { $('loc').parentElement.hidden = true; });
+
+go(location.hash.slice(1) || 'proyecto-villas-del-colorado', false);
+}
+</script>
+</body>
+</html>
